@@ -1,9 +1,10 @@
+# Builds the pkgdown site inside Bioconductor's Docker image (binary
+# Bioconductor packages, so nothing like BiocParallel is compiled from source)
+# and deploys it to the gh-pages branch.
 on:
   push:
     branches: [master, main]
   pull_request:
-  release:
-    types: [published]
   workflow_dispatch:
 
 name: pkgdown
@@ -13,26 +14,34 @@ permissions: read-all
 jobs:
   pkgdown:
     runs-on: ubuntu-latest
-    concurrency:
-      group: pkgdown-${{ github.event_name != 'pull_request' || github.run_id }}
-    env:
-      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    container: ghcr.io/bioconductor/bioconductor_docker:devel
     permissions:
       contents: write
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-      - uses: r-lib/actions/setup-pandoc@v2
-      - uses: r-lib/actions/setup-r@v2
-        with:
-          r-version: release
-          use-public-rspm: true
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          extra-packages: any::pkgdown, local::., BH@1.87.0-1
-          needs: website
+
+      - name: System tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends rsync
+          command -v pandoc || apt-get install -y --no-install-recommends pandoc
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Install dependencies (Bioconductor binaries)
+        run: |
+          BiocManager::install(c("pkgdown", "remotes"), ask = FALSE, update = FALSE)
+          remotes::install_deps(dependencies = TRUE,
+                                repos = BiocManager::repositories(),
+                                upgrade = "never")
+          remotes::install_local(".", dependencies = FALSE, upgrade = "never", force = TRUE)
+        shell: Rscript {0}
+
       - name: Build site
         run: pkgdown::build_site_github_pages(new_process = FALSE, install = FALSE)
         shell: Rscript {0}
+
       - name: Deploy to GitHub Pages
         if: github.event_name != 'pull_request'
         uses: JamesIves/github-pages-deploy-action@v4
