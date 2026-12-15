@@ -36,7 +36,7 @@ jobs:
                            repos = NULL, type = "source")
           if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
           repos <- BiocManager::repositories()
-          all_deps <- remotes::dev_package_deps(dependencies = TRUE, repos = repos)$package
+          all_deps <- setdiff(remotes::dev_package_deps(dependencies = TRUE, repos = repos)$package, "BH")
           BiocManager::install(c("pkgdown", all_deps), ask = FALSE, update = FALSE)
           hard <- remotes::dev_package_deps(dependencies = NA, repos = repos)$package
           missing <- hard[!vapply(hard, requireNamespace, logical(1), quietly = TRUE)]
