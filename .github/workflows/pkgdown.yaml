@@ -35,8 +35,10 @@ jobs:
           remotes::install_deps(dependencies = TRUE,
                                 repos = BiocManager::repositories(),
                                 upgrade = "never")
-          remotes::install_local(".", dependencies = FALSE, upgrade = "never", force = TRUE)
         shell: Rscript {0}
+
+      - name: Install the package
+        run: R CMD INSTALL --no-docs .
 
       - name: Build site
         run: pkgdown::build_site_github_pages(new_process = FALSE, install = FALSE)
